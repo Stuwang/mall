@@ -1,15 +1,7 @@
-export { FILES, RANKS, getPiece, pieceLabel } from './board'
-export { chooseAiMove, evaluate } from './ai'
-export { applyMove, createInitialGame, isInCheck, legalMoves, legalMovesFrom } from './rules'
-export type {
-  Board,
-  Cell,
-  GameResult,
-  GameState,
-  Move,
-  Piece,
-  PieceKind,
-  Side,
-  Square,
-} from './types'
-export { opposite, sameSquare, squareKey } from './types'
+export { XiangqiAi } from './ai'
+export { Board } from './board'
+export { FILES, RANKS, sameSquare, type Square } from './coord'
+export { XiangqiGame, type GameResult } from './game'
+export type { Move } from './move'
+export { createPiece, pieceLabel, Piece, type PieceKind } from './piece'
+export { opposite, type Side } from './side'

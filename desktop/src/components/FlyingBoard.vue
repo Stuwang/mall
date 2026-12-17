@@ -7,8 +7,10 @@ import {
   BOARD_SIZE,
   COLOR_HEX,
   COLOR_ORDER,
-  FINISHED,
   START_INDEX,
+  isFinished,
+  isInHome,
+  isOnMainTrack,
   crossCorridorCells,
   diceAnchor,
   finishCenter,
@@ -130,12 +132,12 @@ const pieces = computed((): PieceView[] => {
     const gridPos = planeGridPos(plane.color, progress, plane.id)
     const key = planeKey(plane)
     let stackKey = `yard:${plane.color}:${plane.id}`
-    if (progress >= 0 && progress <= 50) {
+    if (isOnMainTrack(progress)) {
       const cell = toGlobalCell(plane.color, progress)
       stackKey = `track:${cell}`
-    } else if (progress >= 51 && progress < FINISHED) {
+    } else if (isInHome(progress)) {
       stackKey = `home:${plane.color}:${progress}`
-    } else if (progress >= FINISHED) {
+    } else if (isFinished(progress)) {
       stackKey = `done:${plane.color}`
     }
     return { plane, progress, gridPos, key, stackKey }
@@ -166,7 +168,7 @@ const pieces = computed((): PieceView[] => {
         scale: off.scale,
         movable: movableKeys.value.includes(item.key),
         moving: movingKey.value === item.key,
-        done: item.progress >= FINISHED,
+        done: isFinished(item.progress),
         z: movingKey.value === item.key ? 40 : 10 + index,
       })
     })

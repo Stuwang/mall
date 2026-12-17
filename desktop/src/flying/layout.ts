@@ -1,24 +1,12 @@
-import type { Color } from './types'
+import type { Color } from './color'
+import { HOME_START, isFinished, isInHome, isInYard } from './progress'
+import { START_INDEX, toGlobalCell } from './track'
 
-export const TRACK_LEN = 52
-export const TRACK_MAX = 50
-export const HOME_START = 51
-export const FINISHED = 56
-export const PLANES_PER_SIDE = 4
-/** 十字棋盘网格边长 */
 export const BOARD_SIZE = 15
 
 export interface GridPos {
   x: number
   y: number
-}
-
-/** 各方起飞格在主航线环上的下标 */
-export const START_INDEX: Record<Color, number> = {
-  red: 0,
-  green: 13,
-  blue: 26,
-  yellow: 39,
 }
 
 export const COLOR_HEX: Record<Color, string> = {
@@ -35,69 +23,43 @@ export const COLOR_SOFT: Record<Color, string> = {
   green: 'rgba(22, 163, 74, 0.22)',
 }
 
-export function isOnMainTrack(progress: number): boolean {
-  return progress >= 0 && progress <= TRACK_MAX
-}
-
-export function isInHome(progress: number): boolean {
-  return progress >= HOME_START && progress < FINISHED
-}
-
-export function isFinished(progress: number): boolean {
-  return progress >= FINISHED
-}
-
-export function isInYard(progress: number): boolean {
-  return progress < 0
-}
-
-/** 主航线全局格（仅 progress 0..50） */
-export function toGlobalCell(color: Color, progress: number): number | null {
-  if (!isOnMainTrack(progress)) {
-    return null
-  }
-  return (START_INDEX[color] + progress) % TRACK_LEN
-}
-
 /**
- * 十字棋盘主航线 52 格（15×15，红方起飞格起顺时针）。
- * 坐标：x 列 0–14，y 行 0–14（向下增大）。
+ * 十字棋盘主航线 52 格，下标就是全局格号。
+ * 红方起飞格是第 0 个，顺序必须和 track.ts 的 START_INDEX 一致。
+ * 坐标：x 列 0–14，y 行 0–14，向下增大。
  */
 export function trackCellCenters(): GridPos[] {
   const cells: GridPos[] = []
-  // 红起飞：上到交叉口
   for (let y = 13; y >= 8; y--) cells.push({ x: 6, y })
-  // 左臂向外
   for (let x = 5; x >= 0; x--) cells.push({ x, y: 8 })
   cells.push({ x: 0, y: 7 })
-  // 左臂向内到上臂
   for (let x = 0; x <= 5; x++) cells.push({ x, y: 6 })
-  // 上臂向外
   for (let y = 5; y >= 0; y--) cells.push({ x: 6, y })
   cells.push({ x: 7, y: 0 })
-  // 上臂另一侧向下
   for (let y = 0; y <= 5; y++) cells.push({ x: 8, y })
-  // 右臂向外
   for (let x = 9; x <= 14; x++) cells.push({ x, y: 6 })
   cells.push({ x: 14, y: 7 })
-  // 右臂向内
   for (let x = 14; x >= 9; x--) cells.push({ x, y: 8 })
-  // 下臂向外
   for (let y = 9; y <= 14; y++) cells.push({ x: 8, y })
   cells.push({ x: 7, y: 14 })
   return cells
 }
 
-/** 十字走廊上所有方格（用于绘制） */
+/** 十字走廊上的方格，不含四角基地和中央终点。 */
 export function crossCorridorCells(): GridPos[] {
   const set = new Map<string, GridPos>()
   const add = (x: number, y: number) => {
-    if (x < 0 || x > 14 || y < 0 || y > 14) return
-    // 角上的 6×6 基地不算走廊
+    if (x < 0 || x > 14 || y < 0 || y > 14) {
+      return
+    }
     const inCorner =
       (x <= 5 && y <= 5) || (x >= 9 && y <= 5) || (x <= 5 && y >= 9) || (x >= 9 && y >= 9)
-    if (inCorner) return
-    if (x >= 6 && x <= 8 && y >= 6 && y <= 8) return // 中央终点区单独画
+    if (inCorner) {
+      return
+    }
+    if (x >= 6 && x <= 8 && y >= 6 && y <= 8) {
+      return
+    }
     set.set(`${x},${y}`, { x, y })
   }
   for (let y = 0; y < 15; y++) {
@@ -109,7 +71,7 @@ export function crossCorridorCells(): GridPos[] {
   return [...set.values()]
 }
 
-/** 冲刺道 5 格（progress 51..55），再一步到终点 */
+/** 冲刺道 5 格，对应 progress 51..55。 */
 export function homeCellCenters(color: Color): GridPos[] {
   switch (color) {
     case 'red':
@@ -147,7 +109,6 @@ export function homeCellCenters(color: Color): GridPos[] {
   }
 }
 
-/** 基地：四角 6×6，用中心点 + 宽高描述 */
 export function yardArea(color: Color): { x: number; y: number; w: number; h: number } {
   switch (color) {
     case 'red':
@@ -162,21 +123,21 @@ export function yardArea(color: Color): { x: number; y: number; w: number; h: nu
 }
 
 export function yardSlots(color: Color): GridPos[] {
-  const a = yardArea(color)
+  const area = yardArea(color)
   return [
-    { x: a.x + 1.5, y: a.y + 1.5 },
-    { x: a.x + 4.5, y: a.y + 1.5 },
-    { x: a.x + 1.5, y: a.y + 4.5 },
-    { x: a.x + 4.5, y: a.y + 4.5 },
+    { x: area.x + 1.5, y: area.y + 1.5 },
+    { x: area.x + 4.5, y: area.y + 1.5 },
+    { x: area.x + 1.5, y: area.y + 4.5 },
+    { x: area.x + 4.5, y: area.y + 4.5 },
   ]
 }
 
-/** 骰子放在出生地正下方（基地底边外侧） */
+/** 骰子放在基地底边外侧。 */
 export function diceAnchor(color: Color): GridPos {
-  const a = yardArea(color)
+  const area = yardArea(color)
   return {
-    x: a.x + a.w / 2,
-    y: a.y + a.h + 0.15,
+    x: area.x + area.w / 2,
+    y: area.y + area.h + 0.15,
   }
 }
 
@@ -184,43 +145,30 @@ export function finishCenter(): GridPos {
   return { x: 7, y: 7 }
 }
 
-/** 从 from 走到 to 的逐步 progress（含终点，不含起点） */
-export function progressSteps(from: number, to: number): number[] {
-  if (from < 0) {
-    return [to]
-  }
-  const steps: number[] = []
-  for (let p = from + 1; p <= to; p++) {
-    steps.push(p)
-  }
-  return steps
-}
-
+/** 把航程换成棋盘坐标。规则不在这里，只做绘制。 */
 export function planeGridPos(color: Color, progress: number, planeId: number): GridPos {
-  const track = trackCellCenters()
   if (isInYard(progress)) {
     return yardSlots(color)[planeId] ?? yardSlots(color)[0]
   }
   if (isFinished(progress)) {
-    const c = finishCenter()
+    const center = finishCenter()
     const ox = ((planeId % 2) - 0.5) * 0.7
     const oy = (Math.floor(planeId / 2) - 0.5) * 0.7
-    return { x: c.x + ox, y: c.y + oy }
+    return { x: center.x + ox, y: center.y + oy }
   }
   if (isInHome(progress)) {
     return homeCellCenters(color)[progress - HOME_START] ?? finishCenter()
   }
   const cell = toGlobalCell(color, progress)
   if (cell !== null) {
-    return track[cell]
+    return trackCellCenters()[cell]
   }
   return finishCenter()
 }
 
-/** 某颜色本回合应高亮的格子（起飞格 + 冲刺道 + 本色走廊） */
+/** 当前行棋方要高亮的格子：起飞格、冲刺道、本色走廊。 */
 export function highlightCellsFor(color: Color): GridPos[] {
-  const track = trackCellCenters()
-  const start = track[START_INDEX[color]]
+  const start = trackCellCenters()[START_INDEX[color]]
   const home = homeCellCenters(color)
   const lane: GridPos[] = []
   switch (color) {
@@ -240,7 +188,7 @@ export function highlightCellsFor(color: Color): GridPos[] {
   return [start, ...home, ...lane]
 }
 
-/** 叠子偏移：同一格多枚时扇形排开 */
+/** 同一格多架飞机时扇形排开。 */
 export function stackOffset(
   index: number,
   total: number,

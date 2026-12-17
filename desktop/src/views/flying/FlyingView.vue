@@ -3,14 +3,14 @@ import { onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 import FlyingBoard from '@/components/FlyingBoard.vue'
-import { colorLabel, type Color, type PlayerMode } from '@/flying'
+import { colorLabel, isFinished, type Color, type PlayerMode } from '@/flying'
 import { useFlyingStore } from '@/stores/flyingStore'
 
 const store = useFlyingStore()
 const { game, mode, statusText, canRoll, busy } = storeToRefs(store)
 
 function finishedCount(color: Color): number {
-  return game.value.planes.filter((p) => p.color === color && p.progress >= 56).length
+  return game.value.planes.filter((p) => p.color === color && isFinished(p.progress)).length
 }
 
 function switchMode(next: PlayerMode): void {

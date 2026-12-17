@@ -11,7 +11,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:rules": "tsx src/xiangqi/samples.ts"
+    "test:rules": "tsx src/xiangqi/samples.ts && tsx src/flying/samples.ts"
   },
   "dependencies": {
     "pinia": "^4.0.3",

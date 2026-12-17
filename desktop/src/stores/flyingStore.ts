@@ -1,18 +1,13 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import {
-  applyMove,
-  chooseAiPlane,
+  FlyingAi,
+  FlyingGame,
+  HUMAN_COLOR,
   colorLabel,
-  createInitialGame,
-  isAiTurn,
-  legalPlaneIds,
   planeKey,
-  previewMove,
   progressSteps,
-  rollDice,
   type Color,
-  type FlyingGame,
   type PlayerMode,
 } from '@/flying'
 
@@ -28,8 +23,11 @@ const CAPTURE_MS = 380
 const THINK_MS = 650
 const BETWEEN_MS = 520
 
+const ai = new FlyingAi()
+
 export const useFlyingStore = defineStore('flying', () => {
-  const game = ref<FlyingGame>(createInitialGame(2))
+  // 走子总是换成新的对局对象，不需要把类实例做成深层响应式。
+  const game = shallowRef(FlyingGame.start(2))
   const mode = ref<PlayerMode>(2)
   const busy = ref(false)
   const diceRolling = ref(false)
@@ -41,33 +39,33 @@ export const useFlyingStore = defineStore('flying', () => {
   const movingKey = ref<number | null>(null)
 
   const statusText = computed(() => {
-    const g = game.value
-    if (g.winner) {
-      return `${colorLabel(g.winner)}胜利！`
+    const current = game.value
+    if (current.winner) {
+      return `${colorLabel(current.winner)}胜利！`
     }
     if (diceRolling.value && rollingColor.value) {
       return `${colorLabel(rollingColor.value)}掷骰中…`
     }
     if (movingKey.value !== null) {
-      return `${colorLabel(g.turn)}走棋中…`
+      return `${colorLabel(current.turn)}走棋中…`
     }
-    if (busy.value && isAiTurn(g)) {
-      return `${colorLabel(g.turn)}思考中…`
+    if (busy.value && ai.isMyTurn(current)) {
+      return `${colorLabel(current.turn)}思考中…`
     }
-    if (g.phase === 'rolling') {
-      return `${colorLabel(g.turn)}掷骰（空格）`
+    if (current.phase === 'rolling') {
+      return `${colorLabel(current.turn)}掷骰（空格）`
     }
-    if (g.dice !== null) {
-      return `${colorLabel(g.turn)}走子（${g.dice} 点）`
+    if (current.dice !== null) {
+      return `${colorLabel(current.turn)}走子（${current.dice} 点）`
     }
-    return `${colorLabel(g.turn)}行动`
+    return `${colorLabel(current.turn)}行动`
   })
 
   const canRoll = computed(
     () =>
       !busy.value &&
       !game.value.winner &&
-      game.value.turn === 'red' &&
+      game.value.turn === HUMAN_COLOR &&
       game.value.phase === 'rolling',
   )
 
@@ -75,7 +73,7 @@ export const useFlyingStore = defineStore('flying', () => {
     () =>
       !busy.value &&
       !game.value.winner &&
-      game.value.turn === 'red' &&
+      game.value.turn === HUMAN_COLOR &&
       game.value.phase === 'moving',
   )
 
@@ -83,13 +81,13 @@ export const useFlyingStore = defineStore('flying', () => {
     if (game.value.phase !== 'moving' || game.value.dice === null || game.value.winner) {
       return [] as number[]
     }
-    if (busy.value && game.value.turn === 'red') {
+    if (busy.value && game.value.turn === HUMAN_COLOR) {
       return [] as number[]
     }
-    if (game.value.turn !== 'red') {
+    if (game.value.turn !== HUMAN_COLOR) {
       return [] as number[]
     }
-    return legalPlaneIds(game.value)
+    return game.value.legalPlaneIds()
   })
 
   function visualProgress(color: Color, id: number): number {
@@ -97,7 +95,7 @@ export const useFlyingStore = defineStore('flying', () => {
     if (key in animProgress.value) {
       return animProgress.value[key]
     }
-    const plane = game.value.planes.find((p) => p.color === color && p.id === id)
+    const plane = game.value.planes.find((item) => item.color === color && item.id === id)
     return plane?.progress ?? -1
   }
 
@@ -108,7 +106,7 @@ export const useFlyingStore = defineStore('flying', () => {
 
   function newGame(nextMode: PlayerMode = mode.value): void {
     mode.value = nextMode
-    game.value = createInitialGame(nextMode)
+    game.value = FlyingGame.start(nextMode)
     busy.value = false
     diceRolling.value = false
     rollingColor.value = null
@@ -118,9 +116,9 @@ export const useFlyingStore = defineStore('flying', () => {
   }
 
   async function animateMove(key: number): Promise<void> {
-    const preview = previewMove(game.value, key)
+    const preview = game.value.preview(key)
     if (!preview) {
-      game.value = applyMove(game.value, key)
+      game.value = game.value.move(key)
       return
     }
 
@@ -131,18 +129,18 @@ export const useFlyingStore = defineStore('flying', () => {
       await sleep(STEP_MS)
     }
 
-    for (const ck of preview.capturedKeys) {
-      animProgress.value = { ...animProgress.value, [ck]: -1 }
+    for (const captured of preview.capturedKeys) {
+      animProgress.value = { ...animProgress.value, [captured]: -1 }
     }
     if (preview.capturedKeys.length) {
       await sleep(CAPTURE_MS)
     }
 
-    game.value = applyMove(game.value, key)
+    game.value = game.value.move(key)
     const nextAnim = { ...animProgress.value }
     delete nextAnim[key]
-    for (const ck of preview.capturedKeys) {
-      delete nextAnim[ck]
+    for (const captured of preview.capturedKeys) {
+      delete nextAnim[captured]
     }
     animProgress.value = nextAnim
     movingKey.value = null
@@ -152,7 +150,7 @@ export const useFlyingStore = defineStore('flying', () => {
     if (game.value.phase !== 'moving' || game.value.dice === null || game.value.winner) {
       return false
     }
-    const ids = legalPlaneIds(game.value)
+    const ids = game.value.legalPlaneIds()
     if (ids.length !== 1) {
       return false
     }
@@ -169,11 +167,11 @@ export const useFlyingStore = defineStore('flying', () => {
     await sleep(DICE_MS)
     diceRolling.value = false
     rollingColor.value = null
-    game.value = rollDice(game.value, value)
+    game.value = game.value.roll(value)
   }
 
   async function runAiLoop(): Promise<void> {
-    while (!game.value.winner && isAiTurn(game.value)) {
+    while (!game.value.winner && ai.isMyTurn(game.value)) {
       busy.value = true
       if (game.value.phase === 'rolling') {
         await sleep(THINK_MS)
@@ -185,7 +183,7 @@ export const useFlyingStore = defineStore('flying', () => {
         continue
       }
       if (game.value.phase === 'moving') {
-        const key = chooseAiPlane(game.value)
+        const key = ai.choose(game.value)
         if (key === null) {
           break
         }
@@ -200,7 +198,7 @@ export const useFlyingStore = defineStore('flying', () => {
   }
 
   async function afterHumanRollOrMove(): Promise<void> {
-    if (isAiTurn(game.value) && !game.value.winner) {
+    if (ai.isMyTurn(game.value) && !game.value.winner) {
       await runAiLoop()
     }
   }
@@ -210,11 +208,11 @@ export const useFlyingStore = defineStore('flying', () => {
       return
     }
     busy.value = true
-    await rollFor('red')
+    await rollFor(HUMAN_COLOR)
     await sleep(280)
     const auto = await maybeAutoMove()
     busy.value = false
-    if (auto || isAiTurn(game.value)) {
+    if (auto || ai.isMyTurn(game.value)) {
       await afterHumanRollOrMove()
     }
   }
@@ -223,13 +221,13 @@ export const useFlyingStore = defineStore('flying', () => {
     if (
       busy.value ||
       game.value.winner ||
-      game.value.turn !== 'red' ||
+      game.value.turn !== HUMAN_COLOR ||
       game.value.phase !== 'moving'
     ) {
       return
     }
     const key = planeKey({ color, id })
-    if (!legalPlaneIds(game.value).includes(key)) {
+    if (!game.value.legalPlaneIds().includes(key)) {
       return
     }
     busy.value = true

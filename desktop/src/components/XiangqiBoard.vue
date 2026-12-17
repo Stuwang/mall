@@ -81,7 +81,7 @@ const pieces = computed(() => {
   }> = []
   for (let rank = 0; rank < RANKS; rank++) {
     for (let file = 0; file < FILES; file++) {
-      const piece = game.value.board[rank][file]
+      const piece = game.value.board.cell(rank, file)
       if (!piece) {
         continue
       }
@@ -181,10 +181,10 @@ function onPointClick(file: number, rank: number): void {
       v-for="t in legalTargets"
       :key="`t-${t.file}-${t.rank}`"
       class="mark target"
-      :class="{ capture: !!game.board[t.rank][t.file] }"
+      :class="{ capture: !!game.board.cell(t.rank, t.file) }"
       :cx="point(t.file, t.rank).x"
       :cy="point(t.file, t.rank).y"
-      :r="game.board[t.rank][t.file] ? hitRadius : 7"
+      :r="game.board.cell(t.rank, t.file) ? hitRadius : 7"
     />
 
     <circle

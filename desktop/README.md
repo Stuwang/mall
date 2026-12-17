@@ -8,7 +8,16 @@
 ## 技术栈
 
 - Vue 3 + TypeScript + Vite + Pinia + Vue Router
-- 规则与 AI 分别在 `src/xiangqi/`、`src/flying/`，不依赖 Vue
+- 规则不依赖 Vue。象棋在 `src/xiangqi/`，飞行棋在 `src/flying/`
+
+## 规则写在哪
+
+两边都是同一套分法：棋子（或飞机）自己知道怎么动，棋盘只负责摆放和坐标，对局对象负责回合和胜负，机器人单独一个类。界面通过这几个对象走子，不自己判断规则。
+
+- 象棋说明：[src/xiangqi/LOGIC.md](src/xiangqi/LOGIC.md)
+- 飞行棋说明：[src/flying/LOGIC.md](src/flying/LOGIC.md)
+
+象棋对外是 `XiangqiGame`、`Board` 和各兵种类。飞行棋对外是 `FlyingGame`、`Plane`。绘制坐标在 `src/flying/layout.ts`，和能不能走分开。
 
 ## 开发
 
@@ -25,4 +34,4 @@ npm run dev
 - `npm run build` 类型检查 + 构建
 - `npm run lint` / `npm run lint:fix` ESLint
 - `npm run format` / `npm run format:check` Prettier
-- `npm run test:rules` 象棋规则样例
+- `npm run test:rules` 象棋和飞行棋的规则样例

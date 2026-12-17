@@ -1,18 +1,12 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import {
-  applyMove,
-  chooseAiMove,
-  createInitialGame,
-  legalMovesFrom,
-  type GameState,
-  type Move,
-  type Square,
-  sameSquare,
-} from '@/xiangqi'
+import { computed, ref, shallowRef } from 'vue'
+import { XiangqiAi, XiangqiGame, sameSquare, type Move, type Square } from '@/xiangqi'
+
+const ai = new XiangqiAi()
 
 export const useXiangqiStore = defineStore('xiangqi', () => {
-  const game = ref<GameState>(createInitialGame())
+  // 走子总是换成新的对局对象，不需要把类实例做成深层响应式。
+  const game = shallowRef(XiangqiGame.start())
   const selected = ref<Square | null>(null)
   const aiThinking = ref(false)
 
@@ -28,31 +22,31 @@ export const useXiangqiStore = defineStore('xiangqi', () => {
     if (game.value.sideToMove !== 'red' || aiThinking.value) {
       return [] as Square[]
     }
-    return legalMovesFrom(game.value, selected.value).map((m) => m.to)
+    return game.value.legalMovesFrom(selected.value).map((move) => move.to)
   })
 
   const statusText = computed(() => {
-    const g = game.value
-    if (g.result === 'checkmate') {
-      return g.winner === 'red' ? '红方将死，你赢了' : '黑方将死，机器人赢了'
+    const current = game.value
+    if (current.result === 'checkmate') {
+      return current.winner === 'red' ? '红方将死，你赢了' : '黑方将死，机器人赢了'
     }
-    if (g.result === 'stalemate') {
-      return g.winner === 'red' ? '黑方困毙，你赢了' : '红方困毙，机器人赢了'
+    if (current.result === 'stalemate') {
+      return current.winner === 'red' ? '黑方困毙，你赢了' : '红方困毙，机器人赢了'
     }
-    if (g.result === 'draw') {
+    if (current.result === 'draw') {
       return '三次重复局面，和棋'
     }
     if (aiThinking.value) {
       return '黑方思考中…'
     }
-    if (g.inCheck) {
-      return g.sideToMove === 'red' ? '红方被将军' : '黑方被将军'
+    if (current.inCheck) {
+      return current.sideToMove === 'red' ? '红方被将军' : '黑方被将军'
     }
-    return g.sideToMove === 'red' ? '轮到红方' : '轮到黑方'
+    return current.sideToMove === 'red' ? '轮到红方' : '轮到黑方'
   })
 
   function isLegalTarget(sq: Square): boolean {
-    return legalTargets.value.some((t) => sameSquare(t, sq))
+    return legalTargets.value.some((target) => sameSquare(target, sq))
   }
 
   function clearSelection(): void {
@@ -60,13 +54,13 @@ export const useXiangqiStore = defineStore('xiangqi', () => {
   }
 
   function newGame(): void {
-    game.value = createInitialGame()
+    game.value = XiangqiGame.start()
     selected.value = null
     aiThinking.value = false
   }
 
   function playMove(move: Move): void {
-    game.value = applyMove(game.value, move)
+    game.value = game.value.play(move)
     selected.value = null
   }
 
@@ -80,9 +74,9 @@ export const useXiangqiStore = defineStore('xiangqi', () => {
         aiThinking.value = false
         return
       }
-      const move = chooseAiMove(game.value, 'black')
+      const move = ai.choose(game.value, 'black')
       if (move) {
-        game.value = applyMove(game.value, move)
+        game.value = game.value.play(move)
       }
       aiThinking.value = false
     }, 80)
@@ -96,7 +90,7 @@ export const useXiangqiStore = defineStore('xiangqi', () => {
       return
     }
 
-    const piece = game.value.board[sq.rank][sq.file]
+    const piece = game.value.board.at(sq)
 
     if (selected.value && isLegalTarget(sq)) {
       playMove({ from: selected.value, to: sq })

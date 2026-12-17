@@ -1,43 +1,45 @@
+export { FlyingAi } from './ai'
+export {
+  COLOR_INDEX,
+  COLOR_ORDER,
+  COLORS_BY_MODE,
+  HUMAN_COLOR,
+  colorLabel,
+  nextColor,
+} from './color'
+export type { Color, PlayerMode } from './color'
+export { FlyingGame } from './game'
+export type { MovePreview, Phase } from './game'
 export {
   BOARD_SIZE,
   COLOR_HEX,
   COLOR_SOFT,
-  FINISHED,
-  HOME_START,
-  PLANES_PER_SIDE,
-  START_INDEX,
-  TRACK_LEN,
   crossCorridorCells,
   diceAnchor,
   finishCenter,
   highlightCellsFor,
   homeCellCenters,
+  planeGridPos,
+  stackOffset,
+  trackCellCenters,
+  yardArea,
+  yardSlots,
+} from './layout'
+export type { GridPos } from './layout'
+export { Plane, planeKey } from './plane'
+export {
+  FINISHED,
+  HOME_START,
+  PLANES_PER_SIDE,
+  TAKEOFF,
+  TRACK_LAST,
+  TRACK_LEN,
+  YARD,
+  destination,
   isFinished,
   isInHome,
   isInYard,
   isOnMainTrack,
-  planeGridPos,
   progressSteps,
-  stackOffset,
-  toGlobalCell,
-  trackCellCenters,
-  yardArea,
-  yardSlots,
-} from './board'
-export type { GridPos } from './board'
-export { chooseAiPlane, isAiTurn, playAiStep } from './ai'
-export {
-  applyMove,
-  colorLabel,
-  createInitialGame,
-  destinationProgress,
-  findPlane,
-  legalPlaneIds,
-  movablePlanes,
-  moveCaptures,
-  planeKey,
-  previewMove,
-  rollDice,
-} from './rules'
-export type { Color, FlyingGame, Phase, Plane, PlayerMode, Progress } from './types'
-export { COLOR_INDEX, COLOR_ORDER, COLORS_BY_MODE, nextColor } from './types'
+} from './progress'
+export { START_INDEX, toGlobalCell } from './track'

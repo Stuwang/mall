@@ -8,7 +8,7 @@ const store = useXiangqiStore()
 const { game, selected, lastMove, legalTargets } = storeToRefs(store)
 
 const cell = 56
-const pad = 28
+const pad = 32
 const width = pad * 2 + cell * (FILES - 1)
 const height = pad * 2 + cell * (RANKS - 1)
 const hitRadius = cell * 0.42
@@ -119,7 +119,24 @@ function onPointClick(file: number, rank: number): void {
 
 <template>
   <svg class="board" :viewBox="`0 0 ${width} ${height}`" role="img" aria-label="中国象棋棋盘">
-    <rect class="board-bg" x="0" y="0" :width="width" :height="height" rx="8" />
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f6e2b8" />
+        <stop offset="45%" stop-color="#e7c789" />
+        <stop offset="100%" stop-color="#d7b06a" />
+      </linearGradient>
+      <radialGradient id="pieceGlow" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#fffdf6" />
+        <stop offset="70%" stop-color="#f4ead2" />
+        <stop offset="100%" stop-color="#e8d7b0" />
+      </radialGradient>
+      <filter id="softShadow" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity="0.28" />
+      </filter>
+    </defs>
+
+    <rect class="board-bg" x="0" y="0" :width="width" :height="height" rx="14" fill="url(#wood)" />
+    <rect class="board-frame" :x="10" :y="10" :width="width - 20" :height="height - 20" rx="10" />
 
     <g class="grid">
       <line
@@ -140,8 +157,8 @@ function onPointClick(file: number, rank: number): void {
       />
     </g>
 
-    <text class="river" :x="riverLabel.leftX" :y="riverLabel.y">楚河</text>
-    <text class="river" :x="riverLabel.rightX" :y="riverLabel.y">汉界</text>
+    <text class="river" :x="riverLabel.leftX" :y="riverLabel.y">楚 河</text>
+    <text class="river" :x="riverLabel.rightX" :y="riverLabel.y">汉 界</text>
 
     <circle
       v-for="m in lastMove ? [lastMove.from, lastMove.to] : []"
@@ -167,10 +184,9 @@ function onPointClick(file: number, rank: number): void {
       :class="{ capture: !!game.board[t.rank][t.file] }"
       :cx="point(t.file, t.rank).x"
       :cy="point(t.file, t.rank).y"
-      :r="game.board[t.rank][t.file] ? hitRadius : 8"
+      :r="game.board[t.rank][t.file] ? hitRadius : 7"
     />
 
-    <!-- 空位点击层在棋子之下 -->
     <circle
       v-for="sq in squares"
       :key="`hit-${sq.file}-${sq.rank}`"
@@ -186,9 +202,11 @@ function onPointClick(file: number, rank: number): void {
       :key="p.key"
       class="piece"
       :class="[p.side, { selected: isSelected(p.file, p.rank), last: isLast(p.file, p.rank) }]"
+      filter="url(#softShadow)"
       @click.stop="onPointClick(p.file, p.rank)"
     >
-      <circle :cx="p.x" :cy="p.y" :r="hitRadius" />
+      <circle class="piece-disk" :cx="p.x" :cy="p.y" :r="hitRadius" fill="url(#pieceGlow)" />
+      <circle class="piece-ring" :cx="p.x" :cy="p.y" :r="hitRadius - 3.5" />
       <text :x="p.x" :y="p.y">{{ p.label }}</text>
     </g>
   </svg>
@@ -196,30 +214,33 @@ function onPointClick(file: number, rank: number): void {
 
 <style scoped>
 .board {
-  width: min(100%, 520px);
+  width: min(100%, 540px);
   height: auto;
   display: block;
   user-select: none;
 }
 
-.board-bg {
-  fill: #f3d9a4;
+.board-frame {
+  fill: none;
+  stroke: rgba(92, 59, 30, 0.35);
+  stroke-width: 2;
 }
 
 .grid line {
-  stroke: #5c3b1e;
-  stroke-width: 1.5;
+  stroke: #5b3414;
+  stroke-width: 1.6;
   fill: none;
+  opacity: 0.88;
 }
 
 .river {
-  fill: #8a5a2b;
-  font-size: 22px;
+  fill: #7a4a1e;
+  font-size: 24px;
   font-family: 'KaiTi', 'STKaiti', 'Songti SC', serif;
   text-anchor: middle;
   dominant-baseline: middle;
-  letter-spacing: 0.2em;
-  opacity: 0.75;
+  letter-spacing: 0.28em;
+  opacity: 0.72;
   pointer-events: none;
 }
 
@@ -228,22 +249,22 @@ function onPointClick(file: number, rank: number): void {
 }
 
 .mark.last {
-  fill: rgba(59, 130, 246, 0.18);
+  fill: rgba(59, 130, 246, 0.2);
 }
 
 .mark.selected {
-  fill: rgba(234, 179, 8, 0.35);
+  fill: rgba(250, 204, 21, 0.32);
   stroke: #ca8a04;
-  stroke-width: 2;
+  stroke-width: 2.4;
 }
 
 .mark.target {
-  fill: rgba(34, 197, 94, 0.55);
+  fill: rgba(34, 197, 94, 0.62);
 }
 
 .mark.target.capture {
   fill: transparent;
-  stroke: rgba(34, 197, 94, 0.85);
+  stroke: rgba(22, 163, 74, 0.95);
   stroke-width: 3;
 }
 
@@ -251,11 +272,16 @@ function onPointClick(file: number, rank: number): void {
   cursor: pointer;
 }
 
-.piece circle {
-  fill: #faf6ea;
-  stroke: #5c3b1e;
-  stroke-width: 2;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+.piece-disk {
+  stroke: #4a2a0a;
+  stroke-width: 2.2;
+}
+
+.piece-ring {
+  fill: none;
+  stroke: rgba(74, 42, 10, 0.28);
+  stroke-width: 1.4;
+  pointer-events: none;
 }
 
 .piece.red text {
@@ -263,11 +289,11 @@ function onPointClick(file: number, rank: number): void {
 }
 
 .piece.black text {
-  fill: #1a1a1a;
+  fill: #171717;
 }
 
 .piece text {
-  font-size: 22px;
+  font-size: 23px;
   font-family: 'KaiTi', 'STKaiti', 'Songti SC', serif;
   font-weight: 700;
   text-anchor: middle;

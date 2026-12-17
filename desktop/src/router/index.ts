@@ -7,6 +7,6 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  const title = typeof to.meta.title === 'string' ? to.meta.title : '象棋'
+  const title = typeof to.meta.title === 'string' ? to.meta.title : '棋类大厅'
   document.title = title
 })

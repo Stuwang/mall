@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# 皮卡鱼引擎和权重由 npm run engine:fetch 下载
+public/engine/pikafish/pikafish.js
+public/engine/pikafish/pikafish.wasm
+public/engine/pikafish/pikafish.nnue
+public/engine/pikafish/*.part
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

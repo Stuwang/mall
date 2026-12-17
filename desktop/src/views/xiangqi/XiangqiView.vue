@@ -5,7 +5,25 @@ import XiangqiBoard from '@/components/XiangqiBoard.vue'
 import { useXiangqiStore } from '@/stores/xiangqiStore'
 
 const store = useXiangqiStore()
-const { statusText, game, aiThinking } = storeToRefs(store)
+const { statusText, game, aiThinking, limits, enginePhase, engineDetail } = storeToRefs(store)
+
+function formatTime(ms: number): string {
+  if (ms <= 0) {
+    return '不限'
+  }
+  const seconds = ms / 1000
+  return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)} 秒`
+}
+
+function formatNodes(nodes: number): string {
+  if (nodes <= 0) {
+    return '不限'
+  }
+  if (nodes % 10_000 === 0) {
+    return `${nodes / 10_000} 万`
+  }
+  return String(nodes)
+}
 </script>
 
 <template>
@@ -18,7 +36,7 @@ const { statusText, game, aiThinking } = storeToRefs(store)
       <div>
         <p class="eyebrow">Xiangqi</p>
         <h1>中国象棋</h1>
-        <p class="lead">你执红，黑方由机器人应着。先点本方棋子，再点落点。</p>
+        <p class="lead">你执红，黑方由皮卡鱼应着。先点本方棋子，再点落点。</p>
       </div>
       <div class="badge" :class="{ thinking: aiThinking }">{{ statusText }}</div>
     </header>
@@ -48,6 +66,27 @@ const { statusText, game, aiThinking } = storeToRefs(store)
           </div>
         </dl>
         <button type="button" class="primary-btn" @click="store.newGame()">新对局</button>
+
+        <div class="engine">
+          <div class="side-title">皮卡鱼</div>
+          <p class="engine-state" :class="enginePhase">{{ engineDetail }}</p>
+          <label class="limit">
+            <span>搜索层数</span>
+            <b>{{ limits.depth === 0 ? '不限' : `${limits.depth} 层` }}</b>
+            <input v-model.number="limits.depth" type="range" min="0" max="20" step="1" />
+          </label>
+          <label class="limit">
+            <span>思考时间</span>
+            <b>{{ formatTime(limits.movetimeMs) }}</b>
+            <input v-model.number="limits.movetimeMs" type="range" min="0" max="5000" step="100" />
+          </label>
+          <label class="limit">
+            <span>节点上限</span>
+            <b>{{ formatNodes(limits.nodes) }}</b>
+            <input v-model.number="limits.nodes" type="range" min="0" max="2000000" step="100000" />
+          </label>
+          <p class="hint">先达到的限制停手。三项都不限时，按 0.8 秒停手。层数调低后，棋力下降有限。</p>
+        </div>
       </aside>
     </div>
   </div>
@@ -100,7 +139,7 @@ const { statusText, game, aiThinking } = storeToRefs(store)
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(300px, 560px) minmax(220px, 260px);
+  grid-template-columns: minmax(300px, 560px) minmax(240px, 300px);
   gap: 24px;
   align-items: start;
 }
@@ -174,5 +213,52 @@ const { statusText, game, aiThinking } = storeToRefs(store)
 
 .dot.black {
   background: #111827;
+}
+
+.engine {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.engine-state {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.engine-state.ready {
+  color: #047857;
+}
+
+.engine-state.failed {
+  color: #b45309;
+}
+
+.limit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.limit b {
+  font-weight: 700;
+}
+
+.limit input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: #9a3412;
+}
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 </style>

@@ -1,0 +1,12 @@
+象棋机器人使用皮卡鱼（Pikafish）。
+
+引擎源码：https://github.com/official-pikafish/Pikafish
+本页使用的 WASM 构建对应提交 6a59ee2f7b105bff64d9efc2692591107787e2b1，
+构建脚本与补丁：https://github.com/brianhliou/pikafish-wasm 标签 v0.1.0。
+引擎代码许可证：GPL-3.0-or-later。
+
+权重 pikafish.nnue 的 SHA-256：
+7d13d73569a9b571ba0eb20cf1596247bc2a42738967e61afef6482b231e900e
+权重许可以皮卡鱼 NNUE-License 为准：仅限合法用途，未经许可不得商用。
+
+`npm run engine:fetch` 会把 js、wasm 和 nnue 下载到这个目录。这三个文件不进 git。

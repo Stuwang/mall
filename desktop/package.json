@@ -11,7 +11,10 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:rules": "tsx src/xiangqi/samples.ts && tsx src/flying/samples.ts"
+    "test:rules": "tsx src/xiangqi/samples.ts && tsx src/flying/samples.ts",
+    "engine:fetch": "node scripts/fetch-pikafish.mjs",
+    "predev": "node scripts/fetch-pikafish.mjs",
+    "prebuild": "node scripts/fetch-pikafish.mjs"
   },
   "dependencies": {
     "pinia": "^4.0.3",

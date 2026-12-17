@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-默认 `http://localhost:5176/`。
+默认 `http://localhost:5176/`。第一次启动会下载皮卡鱼引擎和约 50 MB 权重到 `public/engine/pikafish/`，这两个文件不进 git。象棋页可以分别调节搜索层数、思考时间和节点上限。
 
 ## 脚本
 

@@ -2,6 +2,11 @@ import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
+const isolation = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+}
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -11,5 +16,9 @@ export default defineConfig({
   },
   server: {
     port: 5176,
+    headers: isolation,
+  },
+  preview: {
+    headers: isolation,
   },
 })

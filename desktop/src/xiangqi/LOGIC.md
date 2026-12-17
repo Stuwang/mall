@@ -9,7 +9,7 @@
 | 九宫、河界、坐标             | `coord.ts`                                              |
 | 开局怎么摆、棋盘怎么读写     | `board.ts` 的 `Board`                                   |
 | 将军、对脸、将死、困毙、和棋 | `game.ts` 的 `XiangqiGame.settle`                       |
-| 机器人怎么选着               | `ai.ts` 的 `XiangqiAi`                                  |
+| 机器人怎么选着               | `pikafish.ts`、`uci.ts`；失败时退回 `ai.ts`             |
 | 点选、动画、文案             | `stores/xiangqiStore.ts`、`components/XiangqiBoard.vue` |
 
 界面只调用 `XiangqiGame`：`start`、`legalMovesFrom`、`play`。不要在 Vue 里重写走法。
@@ -59,7 +59,9 @@
 
 ## 机器人
 
-`XiangqiAi` 用红方视角打分，正分对红有利。默认看 3 步，吃子的着法先搜。子力和位置分写在 `ai.ts` 顶部。改棋力只改这个文件。
+对局用皮卡鱼出着。界面上的搜索层数、思考时间、节点上限传给 `go`，先达到的限制停手。坐标和命令在 `uci.ts`，浏览器线程在 `pikafish.ts`。
+
+皮卡鱼起不来时退回 `ai.ts` 的 `XiangqiAi`。它用红方视角打分，正分对红有利，默认看 3 步。子力和位置分写在 `ai.ts` 顶部。
 
 ## 给界面的用法
 

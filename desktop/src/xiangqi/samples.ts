@@ -1,6 +1,7 @@
 import { Board } from './board'
 import { createPiece } from './piece'
 import { XiangqiGame } from './game'
+import { goCommand, moveFromUci, moveToUci, positionCommand } from './uci'
 
 function assert(cond: unknown, message: string): asserts cond {
   if (!cond) {
@@ -98,5 +99,25 @@ function runRuleSamples(): void {
   }
 }
 
+function runUciSamples(): void {
+  const horse = { from: { file: 1, rank: 0 }, to: { file: 2, rank: 2 } }
+  assert(moveToUci(horse) === 'b0c2', '红马起步应记成 b0c2')
+  const back = moveFromUci('b0c2')
+  assert(back?.from.file === 1 && back.from.rank === 0, 'b0 应落在 file 1 rank 0')
+  assert(back?.to.file === 2 && back.to.rank === 2, 'c2 应落在 file 2 rank 2')
+  assert(moveFromUci('b10c2') === null, '两位数字的坐标不接受')
+  assert(positionCommand([]) === 'position startpos', '没有着法时用 startpos')
+  assert(
+    positionCommand([horse]) === 'position startpos moves b0c2',
+    '着法序列应接在 startpos 后面',
+  )
+  assert(
+    goCommand({ depth: 8, movetimeMs: 800, nodes: 100000 }) === 'go depth 8 movetime 800 nodes 100000',
+    '三项限制都要写进 go',
+  )
+  assert(goCommand({ depth: 0, movetimeMs: 0, nodes: 0 }) === 'go movetime 800', '都不限时用 800 毫秒')
+}
+
 runRuleSamples()
+runUciSamples()
 console.log('xiangqi rule samples passed')

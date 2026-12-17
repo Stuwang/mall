@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#f3d9a4" stroke="#5c3b1e" stroke-width="2"/>
+  <circle cx="16" cy="16" r="10" fill="#faf6ea" stroke="#5c3b1e" stroke-width="1.5"/>
+  <text x="16" y="17" text-anchor="middle" dominant-baseline="middle" font-size="14" font-family="serif" fill="#c41e3a">帅</text>
+</svg>

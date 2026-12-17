@@ -31,6 +31,7 @@ export {
   FINISHED,
   HOME_START,
   PLANES_PER_SIDE,
+  type PieceCount,
   TAKEOFF,
   TRACK_LAST,
   TRACK_LEN,

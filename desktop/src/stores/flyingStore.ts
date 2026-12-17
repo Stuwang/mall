@@ -8,8 +8,35 @@ import {
   planeKey,
   progressSteps,
   type Color,
+  type PieceCount,
   type PlayerMode,
 } from '@/flying'
+
+export type MoveHotkeyMode = 'front' | 'number'
+
+export interface FlyingHotkeys {
+  /** KeyboardEvent.code，默认空格 */
+  rollKey: string
+  moveMode: MoveHotkeyMode
+}
+
+const HOTKEY_STORAGE = 'flying-hotkeys'
+const DEFAULT_HOTKEYS: FlyingHotkeys = { rollKey: 'Space', moveMode: 'front' }
+
+function loadHotkeys(): FlyingHotkeys {
+  try {
+    const raw = localStorage.getItem(HOTKEY_STORAGE)
+    if (!raw) {
+      return { ...DEFAULT_HOTKEYS }
+    }
+    const parsed = JSON.parse(raw) as Partial<FlyingHotkeys>
+    const rollKey = typeof parsed.rollKey === 'string' && parsed.rollKey ? parsed.rollKey : 'Space'
+    const moveMode = parsed.moveMode === 'number' ? 'number' : 'front'
+    return { rollKey, moveMode }
+  } catch {
+    return { ...DEFAULT_HOTKEYS }
+  }
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -27,8 +54,12 @@ const ai = new FlyingAi()
 
 export const useFlyingStore = defineStore('flying', () => {
   // 走子总是换成新的对局对象，不需要把类实例做成深层响应式。
-  const game = shallowRef(FlyingGame.start(2))
+  const game = shallowRef(FlyingGame.start(2, 2))
   const mode = ref<PlayerMode>(2)
+  const pieceCount = ref<PieceCount>(2)
+  const hotkeys = ref<FlyingHotkeys>(loadHotkeys())
+  const cheatOn = ref(false)
+  const cheatFace = ref<number | null>(null)
   const busy = ref(false)
   const diceRolling = ref(false)
   /** 当前掷骰动画归属颜色 */
@@ -53,7 +84,10 @@ export const useFlyingStore = defineStore('flying', () => {
       return `${colorLabel(current.turn)}思考中…`
     }
     if (current.phase === 'rolling') {
-      return `${colorLabel(current.turn)}掷骰（空格）`
+      if (current.turn === HUMAN_COLOR && cheatOn.value && cheatFace.value === null) {
+        return '作弊已开，先指定点数'
+      }
+      return `${colorLabel(current.turn)}掷骰`
     }
     if (current.dice !== null) {
       return `${colorLabel(current.turn)}走子（${current.dice} 点）`
@@ -99,14 +133,44 @@ export const useFlyingStore = defineStore('flying', () => {
     return plane?.progress ?? -1
   }
 
-  function setMode(next: PlayerMode): void {
-    mode.value = next
-    newGame(next)
+  function saveHotkeys(): void {
+    localStorage.setItem(HOTKEY_STORAGE, JSON.stringify(hotkeys.value))
   }
 
-  function newGame(nextMode: PlayerMode = mode.value): void {
+  function setRollKey(code: string): void {
+    hotkeys.value = { ...hotkeys.value, rollKey: code }
+    saveHotkeys()
+  }
+
+  function setMoveMode(next: MoveHotkeyMode): void {
+    hotkeys.value = { ...hotkeys.value, moveMode: next }
+    saveHotkeys()
+  }
+
+  function setCheat(on: boolean): void {
+    cheatOn.value = on
+    if (!on) {
+      cheatFace.value = null
+    }
+  }
+
+  function setMode(next: PlayerMode): void {
+    mode.value = next
+    newGame(next, pieceCount.value)
+  }
+
+  function setPieceCount(next: PieceCount): void {
+    pieceCount.value = next
+    newGame(mode.value, next)
+  }
+
+  function newGame(
+    nextMode: PlayerMode = mode.value,
+    nextCount: PieceCount = pieceCount.value,
+  ): void {
     mode.value = nextMode
-    game.value = FlyingGame.start(nextMode)
+    pieceCount.value = nextCount
+    game.value = FlyingGame.start(nextMode, nextCount)
     busy.value = false
     diceRolling.value = false
     rollingColor.value = null
@@ -159,8 +223,27 @@ export const useFlyingStore = defineStore('flying', () => {
     return true
   }
 
-  async function rollFor(color: Color): Promise<void> {
-    const value = 1 + Math.floor(Math.random() * 6)
+  function frontmostKey(): number | null {
+    const ids = game.value.legalPlaneIds()
+    let best: number | null = null
+    let bestProgress = -Infinity
+    let bestId = Infinity
+    for (const key of ids) {
+      const plane = game.value.planeByKey(key)
+      if (!plane) {
+        continue
+      }
+      if (plane.progress > bestProgress || (plane.progress === bestProgress && plane.id < bestId)) {
+        best = key
+        bestProgress = plane.progress
+        bestId = plane.id
+      }
+    }
+    return best
+  }
+
+  async function rollFor(color: Color, forced?: number): Promise<void> {
+    const value = forced ?? 1 + Math.floor(Math.random() * 6)
     rollingColor.value = color
     diceRolling.value = true
     diceByColor.value = { ...diceByColor.value, [color]: value }
@@ -203,12 +286,16 @@ export const useFlyingStore = defineStore('flying', () => {
     }
   }
 
-  async function roll(): Promise<void> {
+  async function roll(forced?: number): Promise<void> {
     if (!canRoll.value) {
       return
     }
+    const face = forced ?? (cheatOn.value ? cheatFace.value : null)
+    if (cheatOn.value && face === null) {
+      return
+    }
     busy.value = true
-    await rollFor(HUMAN_COLOR)
+    await rollFor(HUMAN_COLOR, face ?? undefined)
     await sleep(280)
     const auto = await maybeAutoMove()
     busy.value = false
@@ -236,9 +323,30 @@ export const useFlyingStore = defineStore('flying', () => {
     await afterHumanRollOrMove()
   }
 
+  async function moveFront(): Promise<void> {
+    const key = frontmostKey()
+    const plane = key === null ? undefined : game.value.planeByKey(key)
+    if (!plane) {
+      return
+    }
+    await selectPlane(plane.color, plane.id)
+  }
+
+  function pickCheatFace(face: number): void {
+    cheatOn.value = true
+    cheatFace.value = face
+    if (canRoll.value) {
+      void roll(face)
+    }
+  }
+
   return {
     game,
     mode,
+    pieceCount,
+    hotkeys,
+    cheatOn,
+    cheatFace,
     busy,
     diceRolling,
     rollingColor,
@@ -250,8 +358,14 @@ export const useFlyingStore = defineStore('flying', () => {
     movableKeys,
     visualProgress,
     setMode,
+    setPieceCount,
+    setRollKey,
+    setMoveMode,
+    setCheat,
+    pickCheatFace,
     newGame,
     roll,
     selectPlane,
+    moveFront,
   }
 })

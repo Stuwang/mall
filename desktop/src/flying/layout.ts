@@ -132,12 +132,12 @@ export function yardSlots(color: Color): GridPos[] {
   ]
 }
 
-/** 骰子放在基地底边外侧。 */
+/** 骰子放在基地正中，也就是四架起始棋子的中间。 */
 export function diceAnchor(color: Color): GridPos {
   const area = yardArea(color)
   return {
     x: area.x + area.w / 2,
-    y: area.y + area.h + 0.15,
+    y: area.y + area.h / 2,
   }
 }
 

@@ -261,7 +261,7 @@ const cell = unit * 0.92
       <span>终点</span>
     </div>
 
-    <!-- 各方骰子：出生地下方 -->
+    <!-- 各方骰子：四架起始棋子的正中间 -->
     <div
       v-for="d in dicePads"
       :key="`dice-${d.color}`"
@@ -453,9 +453,9 @@ const cell = unit * 0.92
 
 .dice-pad {
   position: absolute;
-  transform: translate(-50%, 0) scale(0.78);
-  transform-origin: top center;
-  z-index: 6;
+  transform: translate(-50%, -50%) scale(0.62);
+  transform-origin: center;
+  z-index: 4;
   padding: 4px 6px 0;
   border-radius: 14px;
   background: rgba(15, 23, 42, 0.2);

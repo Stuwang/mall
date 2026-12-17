@@ -19,7 +19,9 @@ export const HOME_START = 51
 export const FINISHED = 56
 /** 主环格数。和 TRACK_LAST 不是同一个数，见文件头说明。 */
 export const TRACK_LEN = 52
+/** 一方最多几架。飞机编号和快捷键 1–4 都按这个上限排。 */
 export const PLANES_PER_SIDE = 4
+export type PieceCount = 1 | 2 | 4
 
 export function isInYard(progress: number): boolean {
   return progress < TAKEOFF

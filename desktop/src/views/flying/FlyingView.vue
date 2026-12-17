@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 import FlyingBoard from '@/components/FlyingBoard.vue'
-import { colorLabel, isFinished, type Color, type PlayerMode } from '@/flying'
+import { colorLabel, isFinished, type Color, type PieceCount, type PlayerMode } from '@/flying'
 import { useFlyingStore } from '@/stores/flyingStore'
 
 const store = useFlyingStore()
-const { game, mode, statusText, canRoll, busy } = storeToRefs(store)
+const {
+  game,
+  mode,
+  pieceCount,
+  hotkeys,
+  cheatOn,
+  cheatFace,
+  statusText,
+  canRoll,
+  canSelect,
+  busy,
+} = storeToRefs(store)
+
+const rebinding = ref(false)
 
 function finishedCount(color: Color): number {
   return game.value.planes.filter((p) => p.color === color && isFinished(p.progress)).length
@@ -20,17 +33,81 @@ function switchMode(next: PlayerMode): void {
   store.setMode(next)
 }
 
+function switchPieces(next: PieceCount): void {
+  if (busy.value) {
+    return
+  }
+  store.setPieceCount(next)
+}
+
+function keyLabel(code: string): string {
+  if (code === 'Space') {
+    return '空格'
+  }
+  if (code.startsWith('Key')) {
+    return code.slice(3)
+  }
+  if (code.startsWith('Digit')) {
+    return code.slice(5)
+  }
+  if (code.startsWith('Numpad')) {
+    return `小键盘 ${code.slice(6)}`
+  }
+  return code
+}
+
+function pieceIdFromCode(code: string): number | null {
+  if (code.startsWith('Digit') || code.startsWith('Numpad')) {
+    const n = Number(code.replace('Digit', '').replace('Numpad', ''))
+    if (n >= 1 && n <= 4) {
+      return n - 1
+    }
+  }
+  return null
+}
+
+function isPieceCode(code: string): boolean {
+  return pieceIdFromCode(code) !== null
+}
+
 function onKeydown(e: KeyboardEvent): void {
-  if (e.code !== 'Space' && e.key !== ' ') {
+  if (rebinding.value) {
+    e.preventDefault()
+    if (e.code === 'Escape') {
+      rebinding.value = false
+      return
+    }
+    if (isPieceCode(e.code)) {
+      return
+    }
+    store.setRollKey(e.code)
+    rebinding.value = false
     return
   }
+
   const tag = (e.target as HTMLElement | null)?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') {
+  if (tag === 'INPUT' || tag === 'TEXTAREA') {
     return
   }
-  e.preventDefault()
-  if (canRoll.value) {
-    void store.roll()
+
+  if (e.code === hotkeys.value.rollKey) {
+    e.preventDefault()
+    if (canRoll.value) {
+      void store.roll()
+      return
+    }
+    if (hotkeys.value.moveMode === 'front' && canSelect.value) {
+      void store.moveFront()
+    }
+    return
+  }
+
+  if (hotkeys.value.moveMode === 'number' && canSelect.value) {
+    const id = pieceIdFromCode(e.code)
+    if (id !== null && id < pieceCount.value) {
+      e.preventDefault()
+      void store.selectPlane('red', id)
+    }
   }
 }
 
@@ -54,8 +131,7 @@ onUnmounted(() => {
         <p class="eyebrow">Flying Chess</p>
         <h1>飞行棋</h1>
         <p class="lead">
-          十字棋盘 · 掷到 6 起飞 ·
-          同格撞飞。你执红，其余为机器人。空格键掷骰；只有一架可走时自动前进。
+          十字棋盘 · 掷到 6 起飞 · 同格撞飞。你执红，其余为机器人。只有一架可走时会自动前进。
         </p>
       </div>
       <div class="badge" :class="{ busy }">{{ statusText }}</div>
@@ -81,7 +157,34 @@ onUnmounted(() => {
       >
         四人模式
       </button>
-      <span class="hotkey">空格 = 掷骰</span>
+      <span class="mode-label">棋子</span>
+      <button
+        type="button"
+        class="mode-btn"
+        :class="{ active: pieceCount === 1 }"
+        :disabled="busy"
+        @click="switchPieces(1)"
+      >
+        单子
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        :class="{ active: pieceCount === 2 }"
+        :disabled="busy"
+        @click="switchPieces(2)"
+      >
+        双子
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        :class="{ active: pieceCount === 4 }"
+        :disabled="busy"
+        @click="switchPieces(4)"
+      >
+        四子
+      </button>
     </div>
 
     <div class="layout">
@@ -93,7 +196,7 @@ onUnmounted(() => {
         <div class="side-title">对局信息</div>
 
         <button type="button" class="primary-btn" :disabled="!canRoll" @click="store.roll()">
-          {{ canRoll ? '掷骰子（空格）' : busy ? '请稍候…' : '等待走子' }}
+          {{ canRoll ? `掷骰子（${keyLabel(hotkeys.rollKey)}）` : busy ? '请稍候…' : '等待走子' }}
         </button>
 
         <dl class="meta">
@@ -102,7 +205,7 @@ onUnmounted(() => {
               <span class="swatch" :class="color" />
               {{ colorLabel(color) }}{{ color === 'red' ? '（你）' : '（AI）' }}
             </dt>
-            <dd>{{ finishedCount(color) }} / 4</dd>
+            <dd>{{ finishedCount(color) }} / {{ pieceCount }}</dd>
           </div>
           <div>
             <dt>规则</dt>
@@ -111,8 +214,75 @@ onUnmounted(() => {
         </dl>
 
         <p v-if="game.phase === 'moving' && game.turn === 'red' && !busy" class="tip">
-          点数 {{ game.dice }}：点击高亮棋子前进。
+          点数 {{ game.dice }}。
+          {{
+            hotkeys.moveMode === 'front'
+              ? `${keyLabel(hotkeys.rollKey)} 走最前面的棋子`
+              : '按 1–4 指定棋子'
+          }}
         </p>
+
+        <div class="side-title">快捷键</div>
+        <div class="hotkey-row">
+          <span>掷骰</span>
+          <button
+            type="button"
+            class="keycap"
+            :class="{ armed: rebinding }"
+            @click="rebinding = true"
+          >
+            {{ rebinding ? '按下按键…' : keyLabel(hotkeys.rollKey) }}
+          </button>
+        </div>
+        <p class="hint-line">
+          {{
+            hotkeys.moveMode === 'front'
+              ? '走子阶段再按同一键，走最前面的棋子。'
+              : '走子阶段按 1–4，对应棋子编号。'
+          }}
+          Esc 取消录制。1–4 不能设成掷骰键。
+        </p>
+        <div class="mode-bar tight">
+          <button
+            type="button"
+            class="mode-btn"
+            :class="{ active: hotkeys.moveMode === 'front' }"
+            @click="store.setMoveMode('front')"
+          >
+            走最前
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            :class="{ active: hotkeys.moveMode === 'number' }"
+            @click="store.setMoveMode('number')"
+          >
+            编号 1–4
+          </button>
+        </div>
+
+        <div class="side-title">作弊</div>
+        <label class="cheat-toggle">
+          <input
+            type="checkbox"
+            :checked="cheatOn"
+            @change="store.setCheat(($event.target as HTMLInputElement).checked)"
+          />
+          指定我方点数
+        </label>
+        <div class="faces" :class="{ off: !cheatOn }">
+          <button
+            v-for="face in [1, 2, 3, 4, 5, 6]"
+            :key="face"
+            type="button"
+            class="face"
+            :class="{ active: cheatFace === face }"
+            :disabled="busy"
+            @click="store.pickCheatFace(face)"
+          >
+            {{ face }}
+          </button>
+        </div>
 
         <button type="button" class="primary-btn ghost" :disabled="busy" @click="store.newGame()">
           新对局
@@ -302,6 +472,80 @@ onUnmounted(() => {
   background: rgba(254, 243, 199, 0.8);
   color: #92400e;
   font-size: 13px;
+}
+
+.mode-bar.tight {
+  margin: 8px 0 16px;
+}
+
+.hotkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.keycap {
+  min-width: 72px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keycap.armed {
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.hint-line {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.cheat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.faces.off {
+  opacity: 0.45;
+}
+
+.face {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.face.active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+
+.face:disabled {
+  cursor: not-allowed;
 }
 
 .primary-btn.ghost {

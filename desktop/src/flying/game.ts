@@ -1,6 +1,6 @@
 import { nextColor, type Color, type PlayerMode, COLORS_BY_MODE } from './color'
 import { Plane } from './plane'
-import { destination, isFinished, isOnMainTrack, PLANES_PER_SIDE, YARD } from './progress'
+import { destination, isFinished, isOnMainTrack, YARD, type PieceCount } from './progress'
 import { toGlobalCell } from './track'
 
 export type Phase = 'rolling' | 'moving' | 'finished'
@@ -13,6 +13,7 @@ export interface MovePreview {
 
 interface GameFields {
   mode: PlayerMode
+  pieceCount: PieceCount
   colors: readonly Color[]
   planes: readonly Plane[]
   turn: Color
@@ -28,6 +29,7 @@ interface GameFields {
  */
 export class FlyingGame {
   readonly mode: PlayerMode
+  readonly pieceCount: PieceCount
   readonly colors: readonly Color[]
   readonly planes: readonly Plane[]
   readonly turn: Color
@@ -38,6 +40,7 @@ export class FlyingGame {
 
   private constructor(fields: GameFields) {
     this.mode = fields.mode
+    this.pieceCount = fields.pieceCount
     this.colors = fields.colors
     this.planes = fields.planes
     this.turn = fields.turn
@@ -47,16 +50,17 @@ export class FlyingGame {
     this.winner = fields.winner
   }
 
-  static start(mode: PlayerMode = 2): FlyingGame {
+  static start(mode: PlayerMode = 2, pieceCount: PieceCount = 4): FlyingGame {
     const colors = [...COLORS_BY_MODE[mode]]
     const planes: Plane[] = []
     for (const color of colors) {
-      for (let id = 0; id < PLANES_PER_SIDE; id++) {
+      for (let id = 0; id < pieceCount; id++) {
         planes.push(new Plane(id, color, YARD))
       }
     }
     return new FlyingGame({
       mode,
+      pieceCount,
       colors,
       planes,
       turn: 'red',
@@ -133,7 +137,7 @@ export class FlyingGame {
     const arrived = planes.filter(
       (item) => item.color === plane.color && isFinished(item.progress),
     ).length
-    const won = arrived === PLANES_PER_SIDE
+    const won = arrived === this.pieceCount
 
     return this.next({
       planes,
@@ -200,6 +204,7 @@ export class FlyingGame {
   private next(patch: Partial<GameFields>): FlyingGame {
     return new FlyingGame({
       mode: this.mode,
+      pieceCount: this.pieceCount,
       colors: this.colors,
       planes: this.planes,
       turn: this.turn,
